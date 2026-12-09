@@ -100,12 +100,12 @@ export const ForecastCard: React.FC<ForecastCardProps> = ({
               key={`${cit.doc_id}-${cit.passage_id}-${idx}`}
               type="button"
               onClick={() => onSelectCitation(cit, claim.text)}
-              className="inline-flex items-center gap-1 rounded-md border border-[#E6E4DD] bg-[#F8F7F4] px-2 py-0.5 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-400 hover:text-zinc-900"
+              className="inline-flex max-w-full items-center gap-1 rounded-md border border-[#E6E4DD] bg-[#F8F7F4] px-2 py-1 text-left text-[11px] font-medium text-zinc-600 transition hover:border-zinc-400 hover:text-zinc-900 sm:py-0.5"
             >
-              <span>
+              <span className="break-words">
                 Source {index + 1}: {cit.source_title}
               </span>
-              <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+              <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-70" />
             </button>
           ))}
         </div>
@@ -116,7 +116,7 @@ export const ForecastCard: React.FC<ForecastCardProps> = ({
   return (
     <div className="space-y-4">
       {/* Stock Price & Key Numbers */}
-      <div className="rounded-2xl border border-[#E6E4DD] bg-white p-5 sm:p-6">
+      <div className="rounded-2xl border border-[#E6E4DD] bg-white p-4 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
@@ -174,7 +174,7 @@ export const ForecastCard: React.FC<ForecastCardProps> = ({
             <div className="text-2xl font-semibold tabular-nums text-zinc-900 sm:text-3xl">
               {formatINR(snapshot.current_price, 2)}
             </div>
-            <div className="mt-2 flex gap-2 sm:justify-end">
+            <div className="mt-2 flex flex-wrap gap-2 sm:justify-end">
               {[
                 { label: "1D", value: snapshot.change_pct_1d },
                 { label: "1M", value: snapshot.change_pct_1m },
@@ -208,7 +208,7 @@ export const ForecastCard: React.FC<ForecastCardProps> = ({
       {/* Visual Verdict + Charts + Reasons */}
       <div className="grid gap-4 lg:grid-cols-12">
         {/* Left: Gauge + Return Range Plot */}
-        <div className="rounded-2xl border border-[#E6E4DD] bg-white p-5 sm:p-6 lg:col-span-5">
+        <div className="rounded-2xl border border-[#E6E4DD] bg-white p-4 sm:p-6 lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-zinc-500">
               {forecast.timeframe_weeks}-Week Outlook
@@ -222,7 +222,7 @@ export const ForecastCard: React.FC<ForecastCardProps> = ({
           </div>
 
           {/* Semi-Circle Probability Arc */}
-          <div className="mt-3 flex items-center gap-4">
+          <div className="mt-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div className="relative h-20 w-32 shrink-0">
               <svg viewBox="0 0 120 70" className="h-full w-full overflow-visible">
                 <path
@@ -442,7 +442,7 @@ export const ForecastCard: React.FC<ForecastCardProps> = ({
         </div>
 
         {/* Right: Key Reasons & Triggers */}
-        <div className="flex flex-col justify-between rounded-2xl border border-[#E6E4DD] bg-white p-5 sm:p-6 lg:col-span-7">
+        <div className="flex flex-col justify-between rounded-2xl border border-[#E6E4DD] bg-white p-4 sm:p-6 lg:col-span-7">
           <div>
             <h3 className="text-sm font-semibold text-zinc-900">
               Why the analysts landed here

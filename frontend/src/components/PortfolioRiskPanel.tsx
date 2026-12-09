@@ -37,16 +37,16 @@ export const PortfolioRiskPanel: React.FC<PortfolioRiskPanelProps> = ({
 
   return (
     <section className="space-y-5">
-      <div className="rounded-2xl border border-[#E6E4DD] bg-white p-5 sm:p-6">
+      <div className="rounded-2xl border border-[#E6E4DD] bg-white p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
+          <div className="w-full sm:w-auto">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-base font-semibold text-zinc-900">
                 Sample Paper Portfolio
               </h2>
               {onChangeRiskProfile && (
                 <div
-                  className="inline-flex rounded-lg border border-[#E6E4DD] bg-[#F8F7F4] p-0.5 text-xs"
+                  className="grid w-full grid-cols-3 rounded-lg border border-[#E6E4DD] bg-[#F8F7F4] p-0.5 text-xs sm:inline-flex sm:w-auto"
                   role="group"
                   aria-label="Investor risk profile"
                 >
@@ -59,7 +59,7 @@ export const PortfolioRiskPanel: React.FC<PortfolioRiskPanelProps> = ({
                         disabled={isAnalyzing}
                         title={prof.hint}
                         onClick={() => onChangeRiskProfile(prof.id)}
-                        className={`rounded-md px-2.5 py-1 font-medium transition disabled:opacity-50 ${
+                        className={`rounded-md px-2.5 py-1.5 font-medium transition disabled:opacity-50 sm:py-1 ${
                           active
                             ? "bg-white text-zinc-900 shadow-sm"
                             : "text-zinc-500 hover:text-zinc-900"
@@ -77,7 +77,7 @@ export const PortfolioRiskPanel: React.FC<PortfolioRiskPanelProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-5 text-right">
+          <div className="grid w-full grid-cols-3 gap-2 text-left sm:flex sm:w-auto sm:flex-wrap sm:gap-5 sm:text-right">
             <div>
               <div className="text-[11px] text-zinc-500">Total Capital</div>
               <div className="text-sm font-semibold tabular-nums text-zinc-900">
@@ -99,8 +99,54 @@ export const PortfolioRiskPanel: React.FC<PortfolioRiskPanelProps> = ({
           </div>
         </div>
 
-        {/* Holdings Table */}
-        <div className="mt-5 overflow-x-auto rounded-xl border border-[#E6E4DD]">
+        {/* Mobile Holdings Cards */}
+        <div className="mt-5 space-y-2.5 md:hidden">
+          {portfolio.positions.map((pos) => (
+            <div
+              key={pos.ticker}
+              className="rounded-xl border border-[#E6E4DD] bg-[#F8F7F4]/60 p-3.5 text-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="truncate font-semibold text-zinc-900">
+                    {pos.company_name}
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    {pos.ticker} · {pos.sector}
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full bg-white px-2 py-0.5 font-semibold tabular-nums text-zinc-900 ring-1 ring-[#E6E4DD]">
+                  {formatPct(pos.weight_pct)}
+                </span>
+              </div>
+              <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-[#E6E4DD] pt-2 tabular-nums">
+                <div>
+                  <div className="text-[10px] text-zinc-500">Amount</div>
+                  <div className="font-medium text-zinc-900">
+                    {formatINR(pos.allocated_inr)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-zinc-500">
+                    {pos.shares.toLocaleString("en-IN")} sh @
+                  </div>
+                  <div className="font-medium text-zinc-800">
+                    {formatINR(pos.current_price, 2)}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[10px] text-zinc-500">Stop-Loss</div>
+                  <div className="font-medium text-rose-700">
+                    -{Math.abs(pos.stop_loss_pct).toFixed(1)}%
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Holdings Table */}
+        <div className="mt-5 hidden overflow-x-auto rounded-xl border border-[#E6E4DD] md:block">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-[#E6E4DD] bg-[#F8F7F4] text-[11px] font-medium text-zinc-500">
               <tr>
@@ -197,9 +243,9 @@ export const PortfolioRiskPanel: React.FC<PortfolioRiskPanelProps> = ({
                 return (
                   <div
                     key={idx}
-                    className="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-xs ring-1 ring-[#E6E4DD]"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs ring-1 ring-[#E6E4DD] sm:flex-nowrap sm:gap-3"
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       {passed ? (
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
                       ) : (
@@ -207,7 +253,7 @@ export const PortfolioRiskPanel: React.FC<PortfolioRiskPanelProps> = ({
                       )}
                       <span className="font-medium text-zinc-800">{label}</span>
                     </div>
-                    <span className="tabular-nums text-zinc-500">
+                    <span className="shrink-0 tabular-nums text-zinc-500">
                       {(chk.actual_value ?? chk.actual) !== undefined
                         ? `${String(chk.actual_value ?? chk.actual)}${chk.unit ? String(chk.unit) : ""}`
                         : ""}{" "}
@@ -222,7 +268,7 @@ export const PortfolioRiskPanel: React.FC<PortfolioRiskPanelProps> = ({
       </div>
 
       {/* Stress Tests */}
-      <div className="rounded-2xl border border-[#E6E4DD] bg-white p-5 sm:p-6">
+      <div className="rounded-2xl border border-[#E6E4DD] bg-white p-4 sm:p-6">
         <h3 className="text-base font-semibold text-zinc-900">
           What If Markets Drop? (Stress Tests)
         </h3>

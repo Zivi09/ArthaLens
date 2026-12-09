@@ -211,10 +211,10 @@ export function App() {
           </div>
 
           {/* Simple Controls */}
-          <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
+          <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:flex-nowrap">
             {/* Searchable Company Combobox */}
-            <div ref={searchBoxRef} className="relative min-w-[260px] sm:min-w-[310px]">
-              <div className="flex items-center gap-1.5 rounded-lg border border-[#E6E4DD] bg-[#F8F7F4] px-2.5 py-1.5 focus-within:border-zinc-500 focus-within:bg-white">
+            <div ref={searchBoxRef} className="relative w-full sm:w-auto sm:min-w-[310px]">
+              <div className="flex items-center gap-1.5 rounded-lg border border-[#E6E4DD] bg-[#F8F7F4] px-2.5 py-2 sm:py-1.5 focus-within:border-zinc-500 focus-within:bg-white">
                 <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
                 <input
                   type="text"
@@ -256,7 +256,7 @@ export function App() {
                     }
                   }}
                   placeholder="Search company or NSE symbol (e.g. Zomato, SBI)..."
-                  className="w-full bg-transparent text-xs font-medium text-zinc-900 placeholder-zinc-400 focus:outline-none"
+                  className="w-full bg-transparent text-sm font-medium text-zinc-900 placeholder-zinc-400 focus:outline-none sm:text-xs"
                 />
                 <button
                   type="button"
@@ -306,7 +306,7 @@ export function App() {
               value={timeframeWeeks}
               disabled={isAnalyzing}
               onChange={(e) => setTimeframeWeeks(Number(e.target.value))}
-              className="rounded-lg border border-[#E6E4DD] bg-[#F8F7F4] px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-500 focus:outline-none"
+              className="flex-1 rounded-lg border border-[#E6E4DD] bg-[#F8F7F4] px-2.5 py-2 text-sm font-medium text-zinc-900 focus:border-zinc-500 focus:outline-none sm:flex-none sm:py-1.5 sm:text-xs"
             >
               <option value={4}>4 weeks</option>
               <option value={8}>8 weeks</option>
@@ -317,7 +317,7 @@ export function App() {
               <button
                 type="button"
                 onClick={handleOpenAuditDrawer}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E4DD] bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-[#F8F7F4]"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6E4DD] bg-white px-2.5 py-2 text-xs font-medium text-zinc-700 hover:bg-[#F8F7F4] sm:flex-none sm:py-1.5"
               >
                 <FileCheck2 className="h-3.5 w-3.5 text-emerald-700" />
                 <span>
@@ -330,7 +330,7 @@ export function App() {
               type="button"
               disabled={isAnalyzing}
               onClick={() => loadAnalysis(selectedTicker, timeframeWeeks, riskProfile, true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50 sm:flex-none sm:py-1.5"
             >
               {isAnalyzing ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -345,7 +345,7 @@ export function App() {
         {/* Clean 4-Tab Bar */}
         {analysis && (
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
-            <nav className="flex gap-5 overflow-x-auto" aria-label="Sections">
+            <nav className="no-scrollbar flex w-full gap-3.5 overflow-x-auto sm:w-auto sm:gap-5" aria-label="Sections">
               {tabs.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -586,8 +586,8 @@ export function App() {
       )}
 
       {analysis && (
-        <footer className="mt-12 border-t border-[#E6E4DD] bg-[#F2F0EA]/70">
-          <div className="mx-auto max-w-[1440px] space-y-3 px-4 py-6 text-xs text-zinc-600 sm:px-6">
+        <footer className="mt-10 border-t border-[#E6E4DD] bg-[#F2F0EA]/70 sm:mt-12">
+          <div className="mx-auto max-w-[1440px] space-y-2.5 px-4 py-5 text-xs text-zinc-600 sm:space-y-3 sm:px-6 sm:py-6">
             <p className="leading-relaxed text-zinc-700">{analysis.guardrails.sebi_disclaimer}</p>
             <p className="leading-relaxed text-zinc-500">{analysis.guardrails.risk_disclosure}</p>
           </div>

@@ -103,7 +103,7 @@ export const JudgeShockPanel: React.FC<JudgeShockPanelProps> = ({
     shockApplied?.type === "QUARANTINED_INJECTION";
 
   return (
-    <section className="rounded-2xl border border-[#E6E4DD] bg-white p-5">
+    <section className="rounded-2xl border border-[#E6E4DD] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-zinc-900">
@@ -212,7 +212,7 @@ export const JudgeShockPanel: React.FC<JudgeShockPanelProps> = ({
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="mt-4 space-y-3 rounded-xl border border-[#E6E4DD] bg-[#F8F7F4] p-4"
+          className="mt-4 space-y-3 rounded-xl border border-[#E6E4DD] bg-[#F8F7F4] p-3 sm:p-4"
         >
           <div className="grid gap-3 md:grid-cols-3">
             <div>
@@ -228,7 +228,7 @@ export const JudgeShockPanel: React.FC<JudgeShockPanelProps> = ({
                 }}
                 placeholder="e.g. RBI raises repo rate by 50 bps"
                 required
-                className="w-full rounded-lg border border-[#E6E4DD] bg-white px-3 py-2 text-xs text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#E6E4DD] bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none sm:text-xs"
               />
             </div>
 
@@ -245,7 +245,7 @@ export const JudgeShockPanel: React.FC<JudgeShockPanelProps> = ({
                 }}
                 placeholder="e.g. RBI Press Release / Telegram"
                 required
-                className="w-full rounded-lg border border-[#E6E4DD] bg-white px-3 py-2 text-xs text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#E6E4DD] bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none sm:text-xs"
               />
             </div>
 
@@ -259,7 +259,7 @@ export const JudgeShockPanel: React.FC<JudgeShockPanelProps> = ({
                   setSourceTier(e.target.value as SourceTier);
                   setPresetType("CUSTOM");
                 }}
-                className="w-full rounded-lg border border-[#E6E4DD] bg-white px-3 py-2 text-xs text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#E6E4DD] bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none sm:text-xs"
               >
                 {SOURCE_TIER_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -283,7 +283,7 @@ export const JudgeShockPanel: React.FC<JudgeShockPanelProps> = ({
               }}
               placeholder="Paste a news update, social rumour, or test prompt injection..."
               required
-              className="w-full rounded-lg border border-[#E6E4DD] bg-white px-3 py-2 text-xs text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none"
+              className="w-full rounded-lg border border-[#E6E4DD] bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none sm:text-xs"
             />
           </div>
 
@@ -307,7 +307,7 @@ export const JudgeShockPanel: React.FC<JudgeShockPanelProps> = ({
             <button
               type="submit"
               disabled={isAnalyzing || !title.trim() || !content.trim()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50 sm:w-auto sm:py-2"
             >
               {isAnalyzing ? (
                 <>

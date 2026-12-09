@@ -23,7 +23,7 @@ export const ManipulationShield: React.FC<ManipulationShieldProps> = ({
   );
 
   return (
-    <section className="rounded-2xl border border-[#E6E4DD] bg-white p-5 sm:p-6">
+    <section className="rounded-2xl border border-[#E6E4DD] bg-white p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           {quarantinedSignals.length > 0 ? (
@@ -108,15 +108,15 @@ export const ManipulationShield: React.FC<ManipulationShieldProps> = ({
                     )}
 
                     <div className="grid gap-3 md:grid-cols-2">
-                      <div className="rounded-lg bg-[#F8F7F4] p-3">
+                      <div className="min-w-0 rounded-lg bg-[#F8F7F4] p-3">
                         <div className="mb-1 text-[11px] font-medium text-zinc-500">
                           Original text received
                         </div>
-                        <p className="break-words text-zinc-700">
+                        <p className="break-all text-zinc-700 sm:break-words">
                           {sig.raw_excerpt}
                         </p>
                       </div>
-                      <div className="rounded-lg bg-[#F8F7F4] p-3">
+                      <div className="min-w-0 rounded-lg bg-[#F8F7F4] p-3">
                         <div className="mb-1 text-[11px] font-medium text-zinc-500">
                           After stripping hidden payloads
                         </div>

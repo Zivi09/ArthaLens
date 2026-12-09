@@ -142,8 +142,13 @@ export const DebateArena: React.FC<DebateArenaProps> = ({
                   onMouseLeave={() => setHoveredAgent(null)}
                   onFocus={() => setHoveredAgent(t.agent_name)}
                   onBlur={() => setHoveredAgent(null)}
+                  onClick={() =>
+                    setHoveredAgent((prev) =>
+                      prev === t.agent_name ? null : t.agent_name
+                    )
+                  }
                   title={tip}
-                  className="group relative flex cursor-help items-center gap-2 rounded-md px-1 py-0.5 text-[11px] transition hover:bg-white/80 focus:outline-none"
+                  className="group relative flex cursor-help items-center gap-2 rounded-md px-1 py-1 text-[11px] transition hover:bg-white/80 focus:outline-none sm:py-0.5"
                 >
                   <span className="w-16 shrink-0 truncate font-medium text-zinc-700 group-hover:text-zinc-950">
                     {shortAgentName(t.agent_name)}
@@ -164,7 +169,7 @@ export const DebateArena: React.FC<DebateArenaProps> = ({
                   {isHovered && (
                     <div
                       role="tooltip"
-                      className="pointer-events-none absolute -top-9 left-16 z-20 max-w-[260px] rounded-lg bg-zinc-900 px-2.5 py-1.5 text-[11px] leading-snug text-white shadow-md"
+                      className="pointer-events-none absolute -top-10 left-0 right-0 z-20 rounded-lg bg-zinc-900 px-2.5 py-1.5 text-[11px] leading-snug text-white shadow-md sm:left-16 sm:right-auto sm:max-w-[260px]"
                     >
                       {tip}
                     </div>
@@ -199,8 +204,8 @@ export const DebateArena: React.FC<DebateArenaProps> = ({
             </div>
 
             <svg
-              viewBox="0 0 330 132"
-              className="h-32 w-full overflow-visible"
+              viewBox="0 0 350 132"
+              className="h-32 w-full"
               role="img"
               aria-label="Forecast scenario cone chart"
             >
@@ -299,7 +304,7 @@ export const DebateArena: React.FC<DebateArenaProps> = ({
     return (
       <article
         key={turn.agent_name}
-        className={`rounded-2xl border p-5 ${
+        className={`rounded-2xl border p-4 sm:p-5 ${
           isJudge
             ? "border-zinc-300 bg-white shadow-sm lg:col-span-2"
             : "border-[#E6E4DD] bg-white"
@@ -347,12 +352,12 @@ export const DebateArena: React.FC<DebateArenaProps> = ({
                           key={`${cit.doc_id}-${cit.passage_id}-${cIdx}`}
                           type="button"
                           onClick={() => onSelectCitation(cit, claim.text)}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#E6E4DD] bg-[#F8F7F4] px-2 py-0.5 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-400 hover:text-zinc-900"
+                          className="inline-flex max-w-full items-center gap-1 rounded-md border border-[#E6E4DD] bg-[#F8F7F4] px-2 py-1 text-left text-[11px] font-medium text-zinc-600 transition hover:border-zinc-400 hover:text-zinc-900 sm:py-0.5"
                         >
-                          <span>
+                          <span className="break-words">
                             Source {idx + 1}: {cit.source_title}
                           </span>
-                          <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                          <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-70" />
                         </button>
                       ))}
                     </div>

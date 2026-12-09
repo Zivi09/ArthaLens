@@ -130,7 +130,7 @@ export const PlainExplainer: React.FC<PlainExplainerProps> = ({
   };
 
   return (
-    <section className="rounded-2xl border border-[#E6E4DD] bg-white p-5 sm:p-6">
+    <section className="rounded-2xl border border-[#E6E4DD] bg-white p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-zinc-900">
@@ -141,7 +141,7 @@ export const PlainExplainer: React.FC<PlainExplainerProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <div
             className="inline-flex rounded-lg border border-[#E6E4DD] bg-[#F8F7F4] p-0.5 text-xs"
             role="group"
@@ -179,7 +179,7 @@ export const PlainExplainer: React.FC<PlainExplainerProps> = ({
                 stopSpeech();
                 setSelectedVoiceURI(e.target.value);
               }}
-              className="max-w-[180px] truncate rounded-lg border border-[#E6E4DD] bg-[#F8F7F4] px-2.5 py-1.5 text-xs text-zinc-700 focus:border-zinc-500 focus:outline-none"
+              className="min-w-0 flex-1 truncate rounded-lg border border-[#E6E4DD] bg-[#F8F7F4] px-2.5 py-2 text-sm text-zinc-700 focus:border-zinc-500 focus:outline-none sm:flex-none sm:max-w-[180px] sm:py-1.5 sm:text-xs"
             >
               {matchingVoices.slice(0, 8).map((v) => (
                 <option key={v.voiceURI} value={v.voiceURI}>

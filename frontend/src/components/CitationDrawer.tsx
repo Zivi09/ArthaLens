@@ -66,7 +66,7 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({
         aria-label="Source Verification"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#E6E4DD] px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[#E6E4DD] px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2.5">
             <FileText className="h-5 w-5 text-emerald-700" />
             <div>
@@ -89,7 +89,7 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
           {selectedClaimText && (
             <div className="rounded-xl border border-[#E6E4DD] bg-[#F8F7F4] p-4">
               <div className="text-[11px] font-medium text-zinc-500">Statement</div>
@@ -157,7 +157,7 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({
                   <div className="mb-1.5 text-xs font-medium text-zinc-500">
                     Full Document Context
                   </div>
-                  <div className="whitespace-pre-wrap rounded-xl border border-[#E6E4DD] bg-[#F8F7F4] p-4 text-xs leading-relaxed text-zinc-700">
+                  <div className="whitespace-pre-wrap break-words rounded-xl border border-[#E6E4DD] bg-[#F8F7F4] p-3.5 text-xs leading-relaxed text-zinc-700 sm:p-4">
                     {renderHighlightedContent(
                       matchedDoc.content,
                       selectedCitation.passage_quote
