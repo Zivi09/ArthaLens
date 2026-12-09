@@ -1,4 +1,4 @@
-# SignalDesk AI — Verification & Test Report
+# ArthaLens — Verification & Test Report
 
 All checks below were executed directly against the current repository state.
 
