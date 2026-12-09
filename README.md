@@ -55,7 +55,7 @@
 
 - **Backend**: Python 3.12, FastAPI, Pydantic v2, `yfinance`, `httpx`, `feedparser`, `beautifulsoup4`, `google-genai` (`gemini-2.5-flash` with deterministic grounded fallback), `pytest`.
 - **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, `lucide-react`, Web Speech API (`window.speechSynthesis`) for English & Hindi audio summaries.
-- **Verification**: 15 automated `pytest` checks covering all 8 mandatory requirements and all 3 Market Shock tests (`Rate Hike`, `Fake Fraud Allegation`, `Poisoned Document`).
+- **Verification**: 25 automated `pytest` checks covering all 8 mandatory requirements and all 3 Market Shock tests (`Rate Hike`, `Fake Fraud Allegation`, `Poisoned Document`).
 
 ---
 
