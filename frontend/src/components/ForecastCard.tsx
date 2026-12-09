@@ -1,11 +1,12 @@
 import React from "react";
 import { TrendingUp, TrendingDown, Minus, ExternalLink } from "lucide-react";
-import type { Citation, CitedClaim, Forecast, StockSnapshot } from "../types";
+import type { Citation, CitedClaim, Forecast, ShockAppliedMeta, StockSnapshot } from "../types";
 import { formatCrores, formatINR, formatSignedPct } from "../utils/format";
 
 interface ForecastCardProps {
   snapshot: StockSnapshot;
   forecast: Forecast;
+  shockApplied?: ShockAppliedMeta | null;
   onSelectCitation: (citation: Citation, claimText?: string) => void;
 }
 
@@ -42,6 +43,7 @@ const DIRECTION_COPY = {
 export const ForecastCard: React.FC<ForecastCardProps> = ({
   snapshot,
   forecast,
+  shockApplied = null,
   onSelectCitation,
 }) => {
   const dir = DIRECTION_COPY[forecast.direction] ?? DIRECTION_COPY.NEUTRAL;
@@ -256,17 +258,35 @@ export const ForecastCard: React.FC<ForecastCardProps> = ({
                 </strong>
               </p>
               {forecast.calibration && (
-                <p
-                  className="mt-1 text-[11px] tabular-nums text-zinc-500"
+                <div
+                  className="mt-1 space-y-0.5 text-[11px] tabular-nums text-zinc-500"
                   title={`Walk-forward calibration (${forecast.calibration.embargo_sessions}-session embargo, source: ${forecast.calibration.calibration_source})`}
                 >
-                  Holdout Brier:{" "}
-                  <strong className="font-medium text-zinc-700">
-                    {forecast.calibration.holdout_brier.toFixed(3)}
-                  </strong>{" "}
-                  vs {forecast.calibration.baseline_brier.toFixed(3)} baseline (
-                  {forecast.calibration.validation_samples} tests)
-                </p>
+                  <p>
+                    Holdout Brier:{" "}
+                    <strong className="font-medium text-zinc-700">
+                      {forecast.calibration.holdout_brier.toFixed(3)}
+                    </strong>{" "}
+                    vs {forecast.calibration.baseline_brier.toFixed(3)} baseline (
+                    {forecast.calibration.validation_samples} tests)
+                  </p>
+                  <p>
+                    {forecast.calibration.directional_hit_rate_pct != null && (
+                      <>
+                        Hit Rate:{" "}
+                        <strong className="font-medium text-zinc-700">
+                          {forecast.calibration.directional_hit_rate_pct.toFixed(1)}%
+                        </strong>{" "}
+                        ·{" "}
+                      </>
+                    )}
+                    <span className="text-zinc-600">
+                      {forecast.calibration.calibration_source === "yfinance_5y_walk_forward"
+                        ? "5Y Live NSE"
+                        : "Offline Baseline"}
+                    </span>
+                  </p>
+                </div>
               )}
             </div>
           </div>
@@ -275,6 +295,23 @@ export const ForecastCard: React.FC<ForecastCardProps> = ({
             <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs leading-relaxed text-amber-950">
               <strong className="font-semibold">Market shock update: </strong>
               {forecast.shock_delta_note}
+            </div>
+          )}
+
+          {!forecast.shock_delta_note && shockApplied && (
+            <div
+              className={`mt-4 rounded-xl border p-3 text-xs leading-relaxed ${
+                shockApplied.quarantined || shockApplied.type === "QUARANTINED_INJECTION"
+                  ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
+                  : "border-amber-200 bg-amber-50/70 text-amber-950"
+              }`}
+            >
+              <strong className="font-semibold">
+                {shockApplied.quarantined || shockApplied.type === "QUARANTINED_INJECTION"
+                  ? "Adversarial shock blocked: "
+                  : "Verified news update: "}
+              </strong>
+              {String(shockApplied.impact_summary ?? shockApplied.delta_summary ?? "")}
             </div>
           )}
 

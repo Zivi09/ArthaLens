@@ -120,6 +120,7 @@ export interface CalibrationMetrics {
   holdout_brier: number;
   baseline_brier: number;
   brier_skill_pct: number;
+  directional_hit_rate_pct?: number | null;
   validation_samples: number;
   embargo_sessions: number;
   calibration_source: string;

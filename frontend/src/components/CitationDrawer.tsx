@@ -111,7 +111,7 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({
                     )}
                     <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Exact passage match
+                      Exact quote, numbers &amp; SHA-256 verified
                     </span>
                   </div>
                   <h3 className="mt-2 text-base font-semibold text-zinc-900">

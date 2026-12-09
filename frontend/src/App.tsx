@@ -28,7 +28,6 @@ import { CitationDrawer } from "./components/CitationDrawer";
 import { ManipulationShield } from "./components/ManipulationShield";
 import { PortfolioRiskPanel } from "./components/PortfolioRiskPanel";
 import { PlainExplainer } from "./components/PlainExplainer";
-import { TelemetryBar } from "./components/TelemetryBar";
 
 type ActiveTab = "summary" | "debate" | "safety" | "portfolio";
 
@@ -494,6 +493,7 @@ export function App() {
             <ForecastCard
               snapshot={analysis.snapshot}
               forecast={analysis.forecast}
+              shockApplied={analysis.shock_applied ?? null}
               onSelectCitation={handleOpenCitation}
             />
 
@@ -586,11 +586,12 @@ export function App() {
       )}
 
       {analysis && (
-        <TelemetryBar
-          telemetry={analysis.telemetry}
-          guardrails={analysis.guardrails}
-          analysisId={analysis.analysis_id}
-        />
+        <footer className="mt-12 border-t border-[#E6E4DD] bg-[#F2F0EA]/70">
+          <div className="mx-auto max-w-[1440px] space-y-3 px-4 py-6 text-xs text-zinc-600 sm:px-6">
+            <p className="leading-relaxed text-zinc-700">{analysis.guardrails.sebi_disclaimer}</p>
+            <p className="leading-relaxed text-zinc-500">{analysis.guardrails.risk_disclosure}</p>
+          </div>
+        </footer>
       )}
     </div>
   );
