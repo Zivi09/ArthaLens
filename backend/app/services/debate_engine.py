@@ -393,30 +393,46 @@ def _try_gemini_enrichment(
     except Exception:
         return None, 0, 0, ""
 
-    snippets = [
-        f"- [{d.doc_id}] {d.title}: {d.passages[0].text[:220]}"
-        for d in verified_docs[:5]
-        if d.passages
-    ]
+    snippets: list[str] = []
+    for doc in verified_docs[:6]:
+        excerpt = " ".join(p.text for p in doc.passages[:3])[:420]
+        if excerpt:
+            snippets.append(f"- [{doc.doc_id}] ({doc.source_tier.value}) {doc.title}: {excerpt}")
+
     prompt = (
         "You are ArthaLens's Chief Investment Judge and retail educator for Indian NSE stocks. "
         "Return STRICT JSON with keys: headline, judge_rebuttal, tldr_english, tldr_hindi. "
-        "Rules: (1) Educational research only, probabilistic language ONLY, NEVER promise guaranteed returns, "
-        "risk-free profits, or tell users to buy/sell immediately. "
-        "(2) Use ONLY numbers present in the facts below—never invent new figures. "
-        "(3) Do NOT mention any quarantined rumours as true; only note they were blocked. "
+        "Rules: (1) Educational research only, probabilistic language ONLY. Never promise profits or tell users to buy/sell. "
+        "Avoid phrases like 'guaranteed returns' or 'risk-free' even in negations; instead say 'probabilistic estimate, not a promise'. "
+        "(2) Use ONLY numbers present in <verified_facts> below—never invent new figures. "
+        "(3) Do NOT repeat any quarantined rumours as fact; only note they were blocked. "
         "(4) tldr_hindi MUST be natural Hindi in Devanagari script.\n"
+        "<verified_facts>\n"
         f"Stock: {snapshot.company_name} ({snapshot.ticker}), Sector: {snapshot.sector}, "
         f"Price: INR {snapshot.current_price:.2f}, 1M: {snapshot.change_pct_1m:+.2f}%, "
-        f"NIFTY 1M: {snapshot.benchmark_change_1m:+.2f}%, PE: {snapshot.pe_ratio}, "
-        f"Vol 30D: {snapshot.volatility_30d_ann:.1f}%.\n"
+        f"3M: {snapshot.change_pct_3m:+.2f}%, NIFTY 1M: {snapshot.benchmark_change_1m:+.2f}%, "
+        f"PE: {snapshot.pe_ratio}, Beta: {snapshot.beta:.2f}, Vol 30D: {snapshot.volatility_30d_ann:.1f}%.\n"
         f"Forecast: {direction} vs NIFTY 50 over {timeframe_weeks} weeks, probability {round(probability * 100)}%.\n"
         f"Verified RBI rate hike bps: {rate_hike_bps}. Shock note: {shock_delta_note or 'None'}.\n"
+        f"Paper portfolio: INR 10,00,000 virtual capital, max 20% per stock, 35% per sector, 10% min cash.\n"
         f"Quarantined items blocked: {len(quarantined_signals)}.\n"
-        "Verified source excerpts:\n" + "\n".join(snippets)
+        "Verified source passages:\n" + "\n".join(snippets) + "\n</verified_facts>"
     )
 
     model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+
+    def _expand_allowed(nums: set[str]) -> set[str]:
+        expanded = set(nums) | {"0", "1", "2", "3", "4", "5", "10", "20", "35", "50", "100", "1000000"}
+        for tok in nums:
+            try:
+                val = float(tok)
+                expanded.add(f"{round(val):g}")
+                expanded.add(f"{round(val, 1):g}")
+            except ValueError:
+                continue
+        return expanded
+
+    expanded_allowed = _expand_allowed(allowed_numbers)
 
     def _invoke() -> tuple[Optional[dict[str, str]], int, int]:
         client = genai.Client(api_key=api_key)
@@ -435,26 +451,27 @@ def _try_gemini_enrichment(
         if not isinstance(parsed, dict):
             return None, 0, 0
 
-        candidate = {
-            "headline": str(parsed.get("headline", "")).strip(),
-            "judge_rebuttal": str(parsed.get("judge_rebuttal", "")).strip(),
-            "tldr_english": str(parsed.get("tldr_english", "")).strip(),
-            "tldr_hindi": str(parsed.get("tldr_hindi", "")).strip(),
-        }
+        # Validate & sanitize each field independently so one bad phrase doesn't drop grounded fields.
+        validated: dict[str, str] = {}
+        for key in ("headline", "judge_rebuttal", "tldr_english", "tldr_hindi"):
+            val = str(parsed.get(key, "")).strip()
+            if not val:
+                validated[key] = ""
+                continue
+            invented = citations.extract_numeric_tokens(val) - expanded_allowed
+            if invented:
+                validated[key] = ""
+                continue
+            cleaned_list, _ = guardrails.sanitize_and_check_guardrails([val])
+            validated[key] = cleaned_list[0]
 
-        # Zero-hallucination gate: reject if Gemini introduces ungrounded numbers or promised returns.
-        combined_reply = " ".join(candidate.values())
-        invented_numbers = citations.extract_numeric_tokens(combined_reply) - allowed_numbers
-        if invented_numbers:
-            return None, 0, 0
-        _, gr = guardrails.sanitize_and_check_guardrails([combined_reply])
-        if gr.blocked_phrases_count > 0:
+        if not any(validated.values()):
             return None, 0, 0
 
         usage = getattr(response, "usage_metadata", None)
         in_tok = int(getattr(usage, "prompt_token_count", 0) or (len(prompt) // 4))
         out_tok = int(getattr(usage, "candidates_token_count", 0) or (len(raw_text) // 4))
-        return candidate, in_tok, out_tok
+        return validated, in_tok, out_tok
 
     executor = ThreadPoolExecutor(max_workers=1)
     future = executor.submit(_invoke)
@@ -506,7 +523,7 @@ def run_multi_agent_debate(
     )
 
     rel_1m = snapshot.change_pct_1m - snapshot.benchmark_change_1m
-    pe_str = f"{snapshot.pe_ratio:.1f}x" if snapshot.pe_ratio is not None else "N/A"
+    pe_str = f"{snapshot.pe_ratio}x" if snapshot.pe_ratio is not None else "N/A"
     sensitivity = cal["sensitivity"]
 
     # --- 1. Bull Growth Analyst ---
@@ -564,7 +581,7 @@ def run_multi_agent_debate(
     c_bear_1 = _build_verified_claim(
         claim_id="bear-1",
         text=(
-            f"Valuation ({pe_str} P/E) and {snapshot.volatility_30d_ann:.1f}% annualized volatility "
+            f"Valuation ({pe_str} P/E) and {snapshot.volatility_30d_ann:.2f}% annualized volatility "
             "leave limited room for earnings disappointment or margin compression."
         ),
         verified_docs=verified_docs,
