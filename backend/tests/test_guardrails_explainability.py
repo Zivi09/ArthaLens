@@ -28,6 +28,12 @@ def test_guardrails_strip_prohibited_return_promises():
 
 
 def test_explainability_and_fastapi_endpoints_e2e():
+    root_health = client.get("/health")
+    assert root_health.status_code == 200
+    assert root_health.json()["status"] == "ok"
+    assert client.head("/health").status_code == 200
+    assert client.head("/api/health").status_code == 200
+
     health = client.get("/api/health")
     assert health.status_code == 200
     assert health.json()["status"] == "ok"

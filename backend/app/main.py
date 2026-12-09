@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+from contextlib import asynccontextmanager
 import os
 import time
 import uuid
@@ -9,6 +11,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from dotenv import load_dotenv
+import httpx
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import Field
@@ -32,6 +35,45 @@ from app.services import (
 
 load_dotenv()
 
+_START_TIME = time.monotonic()
+
+
+async def _keep_alive_loop(target_url: str, interval_seconds: int) -> None:
+    """Periodically ping the public health URL when running on Render."""
+    ping_url = f"{target_url.rstrip('/')}/health"
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        while True:
+            await asyncio.sleep(interval_seconds)
+            try:
+                await client.get(ping_url)
+            except Exception:
+                pass
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    keep_alive_url = (
+        os.getenv("KEEP_ALIVE_URL", "").strip()
+        or os.getenv("RENDER_EXTERNAL_URL", "").strip()
+    )
+    task: Optional[asyncio.Task[Any]] = None
+    if keep_alive_url:
+        try:
+            interval = max(60, int(os.getenv("KEEP_ALIVE_INTERVAL_SECONDS", "600")))
+        except ValueError:
+            interval = 600
+        task = asyncio.create_task(_keep_alive_loop(keep_alive_url, interval))
+    try:
+        yield
+    finally:
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+
 app = FastAPI(
     title="ArthaLens — Verifiable Multi-Agent Equity Research",
     version="1.0.0",
@@ -39,6 +81,7 @@ app = FastAPI(
         "Educational multi-agent NSE equity research prototype with adversarial "
         "manipulation quarantine, verbatim citation auditing, and risk-managed paper portfolios."
     ),
+    lifespan=_lifespan,
 )
 
 _cors_origins = [
@@ -51,7 +94,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins or ["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "HEAD", "POST"],
     allow_headers=["Content-Type"],
 )
 app.add_middleware(HardeningMiddleware)
@@ -265,7 +308,18 @@ def _run_full_analysis(request: AnalyzeRequest) -> AnalysisResponse:
     )
 
 
-@app.get("/api/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
+def root_health_check() -> dict[str, Any]:
+    """Lightweight liveness endpoint for Render health checks and uptime monitors."""
+    return {
+        "status": "ok",
+        "service": "ArthaLens",
+        "uptime_seconds": round(time.monotonic() - _START_TIME, 1),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 def health_check() -> dict[str, Any]:
     """Return service health, supported universe size, Gemini status, and data sources."""
     supported = getattr(nse_feed, "SUPPORTED_STOCKS", []) or []
