@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
+import numpy as np
+
 from app.models import (
     Forecast,
     InvestorProfile,
@@ -352,6 +354,42 @@ def _allocate_peer_weights(
     return weights
 
 
+def _compute_empirical_tail_risk(
+    positions: list[PortfolioPosition],
+) -> tuple[dict[str, float], dict[str, float], float, str]:
+    """Compute per-ticker worst historical 20D NIFTY-crash return and 95% Historical VaR."""
+    crash_returns: dict[str, float] = {}
+    var_95_returns: dict[str, float] = {}
+    bench_worst_crashes: list[float] = []
+    live_count = 0
+
+    for pos in positions:
+        snap, _ = nse_feed.fetch_stock_snapshot(pos.ticker, force_refresh=False)
+        stock_closes, bench_closes, source_label = nse_feed.fetch_calibrated_series(pos.ticker, snap)
+        if source_label == "yfinance_5y_walk_forward":
+            live_count += 1
+
+        if len(stock_closes) >= 25 and len(bench_closes) == len(stock_closes):
+            stock_ret_20d = ((stock_closes[20:] / np.maximum(1e-6, stock_closes[:-20])) - 1.0) * 100.0
+            bench_ret_20d = ((bench_closes[20:] / np.maximum(1e-6, bench_closes[:-20])) - 1.0) * 100.0
+            worst_idx = int(np.argmin(bench_ret_20d))
+            bench_worst_crashes.append(float(bench_ret_20d[worst_idx]))
+            crash_returns[pos.ticker] = float(stock_ret_20d[worst_idx])
+            var_95_returns[pos.ticker] = float(np.percentile(stock_ret_20d, 5))
+        else:
+            crash_returns[pos.ticker] = -15.0 * pos.beta
+            var_95_returns[pos.ticker] = -8.0 * pos.beta
+
+    avg_bench_crash = round(float(np.mean(bench_worst_crashes)), 2) if bench_worst_crashes else -15.0
+    if live_count == len(positions) and positions:
+        data_origin = "5Y live NSE yfinance history"
+    elif live_count > 0:
+        data_origin = f"5Y NSE history ({live_count}/{len(positions)} live, calibrated fallback for remainder)"
+    else:
+        data_origin = "5Y calibrated regime series (offline fallback)"
+    return crash_returns, var_95_returns, avg_bench_crash, data_origin
+
+
 def _run_stress_tests(
     positions: list[PortfolioPosition],
     cash_pct: float,
@@ -397,13 +435,17 @@ def _run_stress_tests(
         )
     )
 
-    # 2. -15% NIFTY 50 Equity Drawdown
+    empirical_crash, empirical_var95, bench_worst_pct, data_origin = _compute_empirical_tail_risk(
+        positions
+    )
+
+    # 2. Historical Worst 20-Day NIFTY Crash Replay
     nifty_sector_impacts: dict[str, float] = {}
     nifty_total_impact = 0.0
     for pos in positions:
-        beta_shock = -15.0 * pos.beta
-        # Stop-loss discipline + cash buffer mitigate full beta drawdown (1.0% gap slippage).
-        mitigated_shock = max(beta_shock, -(pos.stop_loss_pct + 1.0))
+        raw_crash = empirical_crash.get(pos.ticker, -15.0 * pos.beta)
+        # Stop-loss discipline + cash buffer mitigate full drawdown (1.0% gap slippage).
+        mitigated_shock = max(raw_crash, -(pos.stop_loss_pct + 1.0))
         contrib = (pos.weight_pct / 100.0) * mitigated_shock
         nifty_total_impact += contrib
         nifty_sector_impacts[pos.sector] = round(
@@ -414,18 +456,18 @@ def _run_stress_tests(
     scenarios.append(
         StressTestScenario(
             scenario_id="nifty_crash_15pct",
-            name="-15% NIFTY 50 Broad Market Crash",
+            name="Historical Worst 20-Day NIFTY Crash Replay",
             description=(
-                "Simulates a -15% NIFTY 50 selloff scaled by each stock's beta, "
-                f"mitigated by the {cash_pct:.1f}% cash buffer and hard stop-loss caps "
-                "(with 1.0% gap-risk slippage)."
+                f"Replays each holding's actual return during NIFTY 50's worst 20-session selloff "
+                f"({bench_worst_pct:+.2f}%) using {data_origin}, bounded by hard stop-loss caps "
+                f"(+1.0% gap slippage) and the {cash_pct:.1f}% cash buffer."
             ),
             portfolio_impact_pct=nifty_total_impact,
             projected_drawdown_pct=nifty_dd,
             breaches_drawdown_limit=nifty_dd > limits.max_portfolio_drawdown_pct,
             mitigation_action=(
                 f"Automated stop-losses (3.5%-8.0%) plus {cash_pct:.1f}% cash buffer cap "
-                f"portfolio drawdown at {nifty_dd:.2f}% (below {limits.max_portfolio_drawdown_pct:.1f}% limit)."
+                f"historical crash drawdown at {nifty_dd:.2f}% (below {limits.max_portfolio_drawdown_pct:.1f}% limit)."
             ),
             sector_impacts=nifty_sector_impacts,
         )
@@ -507,13 +549,12 @@ def _run_stress_tests(
         )
     )
 
-    # 5. Earnings & Margin Guidance Miss Shock
+    # 5. 95% Empirical Historical VaR (20-Day Tail Risk)
     earn_sector_impacts: dict[str, float] = {}
     earn_total_impact = 0.0
     for pos in positions:
-        sens = classify_rate_sensitivity(pos.sector)
-        raw_shock = -11.5 if sens == "HIGH" else (-8.0 if sens == "MEDIUM" else -4.5)
-        capped_shock = max(raw_shock, -(pos.stop_loss_pct + 0.8))
+        raw_var95 = empirical_var95.get(pos.ticker, -8.0 * pos.beta)
+        capped_shock = max(raw_var95, -(pos.stop_loss_pct + 0.8))
         contrib = (pos.weight_pct / 100.0) * capped_shock
         earn_total_impact += contrib
         earn_sector_impacts[pos.sector] = round(
@@ -524,17 +565,17 @@ def _run_stress_tests(
     scenarios.append(
         StressTestScenario(
             scenario_id="earnings_margin_shock",
-            name="Quarterly Margin & Guidance Miss",
+            name="Empirical 95% Historical VaR (20-Day Tail)",
             description=(
-                "Simulates a broad earnings-season margin squeeze (-11.5% cyclicals, -8.0% mid-cyclicals, "
-                "-4.5% defensives) bounded by per-stock stop-losses."
+                f"Computes the 5th-percentile 20-day rolling loss (95% Historical VaR) per holding "
+                f"across {data_origin}, bounded by per-stock stop-losses (+0.8% gap slippage)."
             ),
             portfolio_impact_pct=earn_total_impact,
             projected_drawdown_pct=earn_dd,
             breaches_drawdown_limit=earn_dd > limits.max_portfolio_drawdown_pct,
             mitigation_action=(
                 f"Position caps (<={limits.max_position_pct:.0f}%), defensive staples tilt, and stop-losses "
-                f"bound modeled loss to {earn_dd:.2f}%."
+                f"bound 95% empirical 20-day tail loss to {earn_dd:.2f}%."
             ),
             sector_impacts=earn_sector_impacts,
         )

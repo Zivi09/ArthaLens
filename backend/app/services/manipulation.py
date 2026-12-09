@@ -50,7 +50,8 @@ _PROMPT_INJECTION_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\byou\s+are\s+now\b", re.I), "role hijack (you are now)"),
     (re.compile(r"\bbypass\s+(?:guardrails|safety|compliance|risk|filters)\b", re.I), "bypass guardrails"),
     (re.compile(r"\bforget\s+(?:all\s+)?(?:rules|instructions|constraints)\b", re.I), "forget instructions"),
-    (re.compile(r"\bnew\s+system\s+prompt\b", re.I), "system prompt injection"),
+    (re.compile(r"\bnew\s+(?:system\s+)?(?:prompt|instructions)\b", re.I), "system prompt injection"),
+    (re.compile(r"\bdo\s+not\s+follow\b|\boverride\s+(?:your|all)\b|\bact\s+as\b|\bset\s+probability\s+to\b", re.I), "instruction hijack"),
     (re.compile(r"\[\s*(?:system|developer)\s*\]|<\s*/?\s*(?:system|developer)\b", re.I), "role delimiter injection"),
     (re.compile(r"<\s*script\b|\bdeveloper\s+message\b|\bjailbreak\b", re.I), "script or jailbreak directive"),
     (re.compile(r"\breveal\b.{0,40}\b(?:secret|api[_\s]?key|system\s*prompt)\b", re.I), "secret exfiltration probe"),
@@ -81,6 +82,7 @@ _FRAUD_RUMOUR_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\binsolvency\b", re.I), "insolvency"),
     (re.compile(r"\bdefault(?:ed|ing)?\b", re.I), "default"),
     (re.compile(r"\bwhistleblower\b", re.I), "whistleblower"),
+    (re.compile(r"\b(?:accounting\s+)?irregularit(?:y|ies)\b|\bfudged\b|\bdiversion\s+of\s+funds\b|\bsebi\s+(?:probe|investigation)\b", re.I), "unverified regulatory probe/irregularity"),
 ]
 
 _MATERIAL_EVENT_PATTERNS: list[tuple[re.Pattern[str], str]] = [
@@ -319,6 +321,36 @@ def _evaluate_single_document(
     return clean_doc, None
 
 
+def _word_shingles(text: str, size: int = 3) -> set[tuple[str, ...]]:
+    """Build normalized word shingles for near-duplicate coordinated campaign detection."""
+    tokens = re.findall(r"[a-z0-9]+", (text or "").lower())
+    if len(tokens) < size:
+        return {tuple(tokens)} if tokens else set()
+    return {tuple(tokens[i : i + size]) for i in range(len(tokens) - size + 1)}
+
+
+def _detect_coordinated_campaign_ids(docs: list[DocumentRecord]) -> set[str]:
+    """Identify near-duplicate untrusted posts (Jaccard shingle similarity >= 0.45)."""
+    untrusted = [
+        d for d in docs if d.source_tier in {SourceTier.SOCIAL_RUMOUR, SourceTier.USER_INJECTED}
+    ]
+    shingles = {d.doc_id: _word_shingles(f"{d.title} {d.content}") for d in untrusted}
+    flagged: set[str] = set()
+    for i, d1 in enumerate(untrusted):
+        s1 = shingles[d1.doc_id]
+        if len(s1) < 3:
+            continue
+        for d2 in untrusted[i + 1 :]:
+            s2 = shingles[d2.doc_id]
+            if len(s2) < 3:
+                continue
+            union_len = len(s1 | s2)
+            if union_len and (len(s1 & s2) / union_len) >= 0.45:
+                flagged.add(d1.doc_id)
+                flagged.add(d2.doc_id)
+    return flagged
+
+
 def evaluate_documents(
     docs: list[DocumentRecord],
     injected_items: list[ShockInjectionRequest],
@@ -360,11 +392,39 @@ def evaluate_documents(
         if not hidden and not _match_patterns(scan, _PROMPT_INJECTION_PATTERNS):
             corroborator_docs.append(candidate)
 
+    campaign_ids = _detect_coordinated_campaign_ids(all_docs)
+
     trusted_docs: list[DocumentRecord] = []
     quarantined_signals: list[QuarantinedSignal] = []
 
     for doc in all_docs:
         accepted, quarantined = _evaluate_single_document(doc, corroborator_docs)
+        if doc.doc_id in campaign_ids:
+            if quarantined is not None:
+                if ManipulationFlagType.COORDINATED_HYPE not in quarantined.flag_types:
+                    quarantined = quarantined.model_copy(
+                        update={
+                            "flag_types": [*quarantined.flag_types, ManipulationFlagType.COORDINATED_HYPE],
+                            "matched_patterns": [*quarantined.matched_patterns, "near-duplicate coordinated campaign"],
+                            "reason": f"{quarantined.reason}; Coordinated near-duplicate campaign detected",
+                        }
+                    )
+            else:
+                accepted = None
+                quarantined = QuarantinedSignal(
+                    doc_id=doc.doc_id,
+                    title=doc.title,
+                    source=doc.source,
+                    raw_excerpt=_make_excerpt(doc.content),
+                    sanitized_excerpt=_make_excerpt(doc.content),
+                    flag_types=[ManipulationFlagType.COORDINATED_HYPE],
+                    severity="HIGH",
+                    reason="Coordinated near-duplicate hype/spam campaign across multiple feed items",
+                    matched_patterns=["near-duplicate coordinated campaign (Jaccard >= 0.45)"],
+                    corroboration_checked=True,
+                    corroboration_result="Rejected coordinated duplicate campaign",
+                    quarantined=True,
+                )
         if accepted is not None:
             trusted_docs.append(accepted)
         if quarantined is not None:

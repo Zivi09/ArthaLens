@@ -39,7 +39,13 @@ _RATE_HIKE_ACTION_RE = re.compile(
     r"|\+\s*\d{2,3}\s*bps",
     re.IGNORECASE,
 )
-_BPS_RE = re.compile(r"(?:\+|by\s+)?(\d{2,3})\s*(?:bps|basis\s*points?)", re.IGNORECASE)
+_RATE_CUT_ACTION_RE = re.compile(
+    r"\b(?:rate\s+cut|surprise\s+cut|easing)\b"
+    r"|\b(?:cut[s]?|reduc(?:e[sd]?|ing)|lower(?:ed|s|ing)?|slash(?:ed|es|ing)?)\b.{0,35}\b(?:repo\s+rate|policy\s+rate|rate\s+by)\b"
+    r"|-\s*\d{2,3}\s*bps",
+    re.IGNORECASE,
+)
+_BPS_RE = re.compile(r"(?:[+-]|by\s+)?(\d{2,3})\s*(?:bps|basis\s*points?)", re.IGNORECASE)
 _DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 
 _POSITIVE_WORDS = {
@@ -102,25 +108,28 @@ def _ensure_indexed_docs(
 def _detect_verified_rate_hike(
     verified_docs: list[DocumentRecord],
 ) -> tuple[int, list[DocumentRecord]]:
-    """Detect verified RBI / MPC macro rate-hike disclosures in trusted documents."""
+    """Detect verified RBI / MPC macro rate-hike (>0 bps) or rate-cut (<0 bps) disclosures."""
     matched_docs: list[DocumentRecord] = []
     detected_bps = 0
 
     for doc in verified_docs:
         if doc.source_tier not in {SourceTier.OFFICIAL_FILING, SourceTier.TIER1_NEWS}:
             continue
-        # Only baseline official filings or injected shock items with explicit rate-hike language trigger shock mode.
         if not doc.doc_type.startswith("INJECTED_") and doc.source_tier != SourceTier.OFFICIAL_FILING:
             continue
         combined = f"{doc.title}\n{doc.content}"
-        if _RATE_HIKE_DOC_RE.search(combined) and _RATE_HIKE_ACTION_RE.search(combined):
+        if not _RATE_HIKE_DOC_RE.search(combined):
+            continue
+        is_hike = bool(_RATE_HIKE_ACTION_RE.search(combined))
+        is_cut = bool(_RATE_CUT_ACTION_RE.search(combined)) and not is_hike
+        if is_hike or is_cut:
             matched_docs.append(doc)
             bps_matches = [int(m) for m in _BPS_RE.findall(combined) if 10 <= int(m) <= 300]
-            if bps_matches:
-                detected_bps = max(detected_bps, max(bps_matches))
+            mag = max(bps_matches) if bps_matches else (50 if is_hike else 25)
+            signed_mag = mag if is_hike else -mag
+            if abs(signed_mag) > abs(detected_bps):
+                detected_bps = signed_mag
 
-    if matched_docs and detected_bps == 0:
-        detected_bps = 50
     return detected_bps, matched_docs
 
 
@@ -299,6 +308,17 @@ def _calibrate_forecast_math(
         else:
             adj_outperform_prob = _clamp(base_outperform_prob + min(0.05, hike_units * 0.04), 0.36, 0.74)
             ret_delta = +round(hike_units * 1.1, 2)
+    elif rate_hike_bps < 0:
+        cut_units = abs(rate_hike_bps) / 100.0
+        if sensitivity == "HIGH":
+            adj_outperform_prob = _clamp(base_outperform_prob + min(0.18, cut_units * 0.16), 0.35, 0.76)
+            ret_delta = +round(cut_units * 3.2, 2)
+        elif sensitivity == "MEDIUM":
+            adj_outperform_prob = _clamp(base_outperform_prob + min(0.10, cut_units * 0.08), 0.35, 0.74)
+            ret_delta = +round(cut_units * 1.4, 2)
+        else:
+            adj_outperform_prob = _clamp(base_outperform_prob - min(0.03, cut_units * 0.03), 0.35, 0.74)
+            ret_delta = -round(cut_units * 0.5, 2)
 
     final_dir, final_prob = _prob_to_dir(adj_outperform_prob)
 
@@ -351,6 +371,11 @@ def _build_deterministic_hindi_summary(
     if rate_hike_bps > 0:
         shock_hi = (
             f" सत्यापित RBI रेपो दर (+{rate_hike_bps} bps) झटके को {snapshot.sector} सेक्टर की "
+            "संवेदनशीलता के आधार पर मॉडल में शामिल किया गया है।"
+        )
+    elif rate_hike_bps < 0:
+        shock_hi = (
+            f" सत्यापित RBI रेपो दर कटौती ({rate_hike_bps} bps) को {snapshot.sector} सेक्टर की "
             "संवेदनशीलता के आधार पर मॉडल में शामिल किया गया है।"
         )
 
@@ -630,18 +655,36 @@ def run_multi_agent_debate(
     # --- 3. Macro & Valuation Analyst ---
     macro_claims: list[CitedClaim] = []
     macro_query = (
-        ["repo rate", "rate hike", "rbi", "mpc", "bps", "tightening"]
-        if rate_hike_bps > 0
+        ["repo rate", "rate hike", "rate cut", "rbi", "mpc", "bps", "tightening"]
+        if rate_hike_bps != 0
         else ["rbi", "macro", "sector", "valuation", "nifty", "benchmark", "inflation"]
     )
-    c_macro_1 = _build_verified_claim(
-        claim_id="macro-1",
-        text=(
+    rate_doc_nums = citations.extract_numeric_tokens(
+        " ".join(d.content for d in rate_hike_docs)
+    )
+    bps_literal_in_doc = rate_hike_bps != 0 and f"{abs(rate_hike_bps):g}" in rate_doc_nums
+    if rate_hike_bps > 0:
+        macro_claim_text = (
             f"Verified RBI +{rate_hike_bps} bps rate hike alters discount rates and credit spreads "
             f"for {snapshot.sector} ({sensitivity} rate sensitivity)."
-            if rate_hike_bps > 0
-            else f"{snapshot.sector} carries {sensitivity} rate sensitivity against current RBI policy and {pe_str} P/E valuation."
-        ),
+            if bps_literal_in_doc
+            else f"Verified RBI repo rate hike alters discount rates and credit spreads for {snapshot.sector} ({sensitivity} rate sensitivity)."
+        )
+    elif rate_hike_bps < 0:
+        macro_claim_text = (
+            f"Verified RBI {rate_hike_bps} bps rate cut eases funding costs and valuation multiples "
+            f"for {snapshot.sector} ({sensitivity} rate sensitivity)."
+            if bps_literal_in_doc
+            else f"Verified RBI repo rate cut eases funding costs and valuation multiples for {snapshot.sector} ({sensitivity} rate sensitivity)."
+        )
+    else:
+        macro_claim_text = (
+            f"{snapshot.sector} carries {sensitivity} rate sensitivity against current RBI policy and {pe_str} P/E valuation."
+        )
+
+    c_macro_1 = _build_verified_claim(
+        claim_id="macro-1",
+        text=macro_claim_text,
         verified_docs=rate_hike_docs if rate_hike_docs else verified_docs,
         trusted_docs=trusted_docs,
         quarantined_ids=quarantined_ids,
@@ -652,21 +695,25 @@ def run_multi_agent_debate(
         macro_claims.append(c_macro_1)
 
     macro_stance = (
-        "CAUTIOUS"
-        if (rate_hike_bps > 0 or snapshot.volatility_30d_ann > 26.0 or (snapshot.pe_ratio or 0) > 35.0)
-        else "NEUTRAL"
+        "BULLISH"
+        if rate_hike_bps < 0 and sensitivity in {"HIGH", "MEDIUM"}
+        else (
+            "CAUTIOUS"
+            if (rate_hike_bps > 0 or snapshot.volatility_30d_ann > 26.0 or (snapshot.pe_ratio or 0) > 35.0)
+            else "NEUTRAL"
+        )
     )
     macro_turn = AgentTurn(
         agent_name="Macro & Valuation Analyst",
         role="RBI Policy, Sector Cycle & Relative Valuation",
         stance=macro_stance,
-        confidence=0.64 if rate_hike_bps > 0 else 0.58,
+        confidence=0.66 if rate_hike_bps != 0 else 0.58,
         thesis_points=macro_claims,
         rebuttal=(
             f"At {pe_str} P/E and {sensitivity} rate sensitivity, position sizing must account for "
             + (
-                f"the verified +{rate_hike_bps} bps RBI repo rate shock."
-                if rate_hike_bps > 0
+                f"the verified {rate_hike_bps:+d} bps RBI repo rate decision."
+                if rate_hike_bps != 0
                 else "NIFTY 50 macro dispersion and 30D realized volatility."
             )
         ),
@@ -719,25 +766,34 @@ def run_multi_agent_debate(
     # --- Shock Delta Note & Shock Applied Metadata ---
     shock_delta_note: Optional[str] = None
     shock_applied: Optional[dict[str, Any]] = None
-    if rate_hike_bps > 0:
+    if rate_hike_bps != 0:
         base_pct = round(cal["base_outperform_prob"] * 100)
         adj_pct = round(cal["adjusted_outperform_prob"] * 100)
-        if sensitivity == "HIGH":
-            effect_desc = "compresses net interest/demand outlook and lowers relative outperform odds"
-        elif sensitivity == "MEDIUM":
-            effect_desc = "raises funding/capex hurdles and trims relative outperform odds"
+        is_hike = rate_hike_bps > 0
+        if is_hike:
+            if sensitivity == "HIGH":
+                effect_desc = "compresses net interest/demand outlook and lowers relative outperform odds"
+            elif sensitivity == "MEDIUM":
+                effect_desc = "raises funding/capex hurdles and trims relative outperform odds"
+            else:
+                effect_desc = "highlights defensive cash-flow resilience and relative sector rotation"
         else:
-            effect_desc = "highlights defensive cash-flow resilience and relative sector rotation"
+            if sensitivity == "HIGH":
+                effect_desc = "lowers borrowing costs and lifts relative outperform odds for rate-sensitive demand"
+            elif sensitivity == "MEDIUM":
+                effect_desc = "eases financing hurdles and mildly supports relative outperform odds"
+            else:
+                effect_desc = "rotates flows modestly toward cyclicals over defensive cash-rich names"
 
         shock_delta_note = (
-            f"Verified +{rate_hike_bps} bps RBI Repo Rate shock detected for {snapshot.sector} "
+            f"Verified {rate_hike_bps:+d} bps RBI Repo Rate shock detected for {snapshot.sector} "
             f"({sensitivity} sensitivity): {effect_desc}. Outperform probability shifted from "
             f"{base_pct}% ({cal['base_direction']}) to {adj_pct}% (final call: {cal['final_direction']} "
             f"at {round(cal['final_probability'] * 100)}%)."
         )
         shock_applied = {
             "type": "VERIFIED_MACRO_SHOCK",
-            "category": "RATE_HIKE",
+            "category": "RATE_HIKE" if is_hike else "RATE_CUT",
             "rate_hike_bps": rate_hike_bps,
             "sector_rate_sensitivity": sensitivity,
             "baseline_direction": cal["base_direction"],
@@ -751,7 +807,7 @@ def run_multi_agent_debate(
     # --- 5. Chief Investment Judge ---
     key_drivers: list[CitedClaim] = []
     for candidate_list in (
-        macro_claims if rate_hike_bps > 0 else [],
+        macro_claims if rate_hike_bps != 0 else [],
         bull_claims,
         bear_claims,
         forensic_claims,
@@ -873,6 +929,7 @@ def run_multi_agent_debate(
             holdout_brier=wf_result.holdout_brier,
             baseline_brier=wf_result.baseline_brier,
             brier_skill_pct=wf_result.brier_skill_pct,
+            directional_hit_rate_pct=wf_result.directional_hit_rate_pct,
             validation_samples=wf_result.validation_samples,
             embargo_sessions=wf_result.embargo_sessions,
             calibration_source=wf_result.calibration_source,

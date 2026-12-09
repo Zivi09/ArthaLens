@@ -61,6 +61,13 @@ def test_portfolio_stress_tests_cover_three_scenarios_and_rate_hike_de_risking()
         assert sc.projected_drawdown_pct >= 0.0
         assert sc.mitigation_action
 
+    by_id = {s.scenario_id: s for s in base_port.stress_tests}
+    assert "Worst 20-Day NIFTY Crash Replay" in by_id["nifty_crash_15pct"].name
+    assert "95% Historical VaR" in by_id["earnings_margin_shock"].name
+    assert forecast.calibration is not None
+    assert forecast.calibration.directional_hit_rate_pct is not None
+    assert 0.0 <= forecast.calibration.directional_hit_rate_pct <= 100.0
+
     base_target_w = next(p.weight_pct for p in base_port.positions if p.ticker == "ICICIBANK.NS")
     hike_target_w = next(p.weight_pct for p in hike_port.positions if p.ticker == "ICICIBANK.NS")
     assert hike_target_w <= base_target_w

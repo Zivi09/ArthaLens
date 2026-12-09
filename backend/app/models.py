@@ -123,6 +123,7 @@ class StockSnapshot(BaseModel):
     as_of: str
     is_live: bool = True
     live_quote_note: Optional[str] = None
+    live_fundamentals_summary: Optional[str] = None
 
 
 class AgentTurn(BaseModel):
@@ -144,6 +145,7 @@ class CalibrationMetrics(BaseModel):
     holdout_brier: float
     baseline_brier: float
     brier_skill_pct: float
+    directional_hit_rate_pct: Optional[float] = None
     validation_samples: int
     embargo_sessions: int
     calibration_source: str

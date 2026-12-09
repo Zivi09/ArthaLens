@@ -16,6 +16,7 @@ class CalibrationResult:
     holdout_brier: float
     baseline_brier: float
     brier_skill_pct: float
+    directional_hit_rate_pct: float
     validation_samples: int
     embargo_sessions: int
     calibration_source: str
@@ -179,6 +180,10 @@ def run_walk_forward_calibration(
         ((baseline_brier - holdout_brier) / max(1e-6, baseline_brier)) * 100.0,
         2,
     )
+    hit_rate_pct = round(
+        float(np.mean((best_val_probs >= 0.5) == (y_val == 1.0))) * 100.0,
+        1,
+    )
 
     # Re-fit on all matured observations and apply the same anti-overfit shrinkage factor.
     full_weights, _, full_mean, full_std = _fit_l2_logistic(matured_x, labels, l2_penalty=6.0)
@@ -191,6 +196,7 @@ def run_walk_forward_calibration(
         holdout_brier=holdout_brier,
         baseline_brier=baseline_brier,
         brier_skill_pct=skill_pct,
+        directional_hit_rate_pct=hit_rate_pct,
         validation_samples=len(y_val),
         embargo_sessions=horizon_sessions,
         calibration_source=source_label,

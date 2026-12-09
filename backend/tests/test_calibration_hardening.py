@@ -26,6 +26,7 @@ def test_walk_forward_calibration_produces_brier_diagnostics():
     assert 0.30 <= res.ml_outperform_prob <= 0.75
     assert 0.0 <= res.holdout_brier <= 1.0
     assert 0.0 <= res.baseline_brier <= 1.0
+    assert 0.0 <= res.directional_hit_rate_pct <= 100.0
     assert res.validation_samples >= 25
     assert res.embargo_sessions == 20
 

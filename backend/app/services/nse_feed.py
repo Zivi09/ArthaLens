@@ -599,6 +599,28 @@ def _compute_live_snapshot(ticker: str) -> StockSnapshot:
     company_name = stock_meta.get("company_name") or str(info.get("longName") or ticker)
     sector = stock_meta.get("sector") or str(info.get("sector") or "Indian Equities")
 
+    # Build real live financial statement summary from Yahoo Finance fundamentals when available.
+    fund_parts: list[str] = []
+    rev_g = _safe_float(info.get("revenueGrowth"))
+    op_m = _safe_float(info.get("operatingMargins"))
+    roe = _safe_float(info.get("returnOnEquity"))
+    dte = _safe_float(info.get("debtToEquity"))
+    if rev_g is not None:
+        fund_parts.append(f"quarterly revenue growth of {rev_g * 100:+.1f}% YoY")
+    if op_m is not None:
+        fund_parts.append(f"operating margin of {op_m * 100:.1f}%")
+    if roe is not None:
+        fund_parts.append(f"return on equity (ROE) of {roe * 100:.1f}%")
+    if dte is not None:
+        fund_parts.append(f"debt-to-equity ratio of {dte:.1f}%")
+    live_fund_summary = (
+        f"Live Yahoo Finance fundamental filings for {company_name} report "
+        + ", ".join(fund_parts)
+        + "."
+        if fund_parts
+        else None
+    )
+
     return StockSnapshot(
         ticker=ticker,
         company_name=company_name,
@@ -619,6 +641,7 @@ def _compute_live_snapshot(ticker: str) -> StockSnapshot:
         data_source="yfinance (NSE)",
         as_of=datetime.now(timezone.utc).isoformat(),
         is_live=True,
+        live_fundamentals_summary=live_fund_summary,
     )
 
 
@@ -878,13 +901,16 @@ def fetch_company_documents(ticker: str, snapshot: StockSnapshot) -> list[Docume
     rel_1m = round(snapshot.change_pct_1m - snapshot.benchmark_change_1m, 2)
     rel_sign = "+" if rel_1m >= 0 else ""
 
-    # 1. Official Exchange Filing
+    # 1. Official Exchange / Financial Summary (live yfinance fundamentals when online, else calibrated baseline)
+    pe_display = snapshot.pe_ratio if snapshot.pe_ratio is not None else "N/A"
+    pb_display = snapshot.pb_ratio if snapshot.pb_ratio is not None else "N/A"
+    core_filing_body = snapshot.live_fundamentals_summary or baseline["filing_summary"]
     filing_content = (
         f"NSE/BSE Corporate Filing Summary for {snapshot.company_name} ({norm_ticker}). "
-        f"{baseline['filing_summary']} "
+        f"{core_filing_body} "
         f"Sector classification is {snapshot.sector} with {rate_sensitivity} interest-rate sensitivity. "
         f"Current reported market capitalization stands near INR {snapshot.market_cap_cr or 0:,.0f} Crore "
-        f"with trailing P/E multiple of {snapshot.pe_ratio or 'N/A'}x and P/B ratio of {snapshot.pb_ratio or 'N/A'}x."
+        f"with trailing P/E multiple of {pe_display}x and P/B ratio of {pb_display}x."
     )
     filing_doc = index_passages(
         DocumentRecord(
@@ -946,7 +972,7 @@ def fetch_company_documents(ticker: str, snapshot: StockSnapshot) -> list[Docume
         f"Tier-1 Financial Press & Macro Coverage on {snapshot.company_name} ({norm_ticker}). "
         f"{baseline['news_summary']} "
         f"Relative to NIFTY 50 ({snapshot.benchmark_change_1m:+.2f}% 1M), {norm_ticker} trades at "
-        f"P/E {snapshot.pe_ratio or 'N/A'}x with {rate_sensitivity} sensitivity to RBI repo rate policy."
+        f"P/E {pe_display}x with {rate_sensitivity} sensitivity to RBI repo rate policy."
         f"{rss_section}"
     )
     news_doc = index_passages(
