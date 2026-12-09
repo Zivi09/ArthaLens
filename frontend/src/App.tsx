@@ -86,9 +86,14 @@ export function App() {
   );
 
   useEffect(() => {
-    fetchHealth()
-      .then(setHealth)
-      .catch(() => setHealth({ status: "offline" }));
+    const pingHealth = () => {
+      fetchHealth()
+        .then(setHealth)
+        .catch(() => setHealth({ status: "offline" }));
+    };
+
+    pingHealth();
+    const keepAliveTimer = window.setInterval(pingHealth, 9 * 60 * 1000);
 
     fetchStocks()
       .then((list) => {
@@ -98,6 +103,8 @@ export function App() {
         }
       })
       .catch(() => {});
+
+    return () => window.clearInterval(keepAliveTimer);
   }, []);
 
   useEffect(() => {
