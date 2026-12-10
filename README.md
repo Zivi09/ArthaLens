@@ -39,7 +39,7 @@
 │ • Doc+passage span│          │ • Probability (%)   │         │ • <=35% per sector   │
 │ • 0-hallucination │          │ • 4W–26W timeframe  │         │ • >=10% cash buffer  │
 └───────────────────┘          └─────────────────────┘         │ • <=10% max drawdown │
-                                          │                    │ • 3 Macro StressTests│
+                                          │                    │ • 5 Stress Tests     │
                                           ▼                    └──────────────────────┘
                          ┌─────────────────────────────────┐
                          │ Plain-Language & Guardrails UX  │
@@ -53,9 +53,24 @@
 
 ## Tech Stack
 
-- **Backend**: Python 3.12, FastAPI, Pydantic v2, `yfinance`, `httpx`, `feedparser`, `beautifulsoup4`, `google-genai` (`gemini-2.5-flash` with deterministic grounded fallback), `pytest`.
+- **Backend**: Python 3.12, FastAPI, Uvicorn, Pydantic v2, `yfinance`, `numpy`, `pandas`, `httpx`, `feedparser`, `google-genai` (`gemini-2.5-flash` with deterministic grounded fallback), `pytest`.
 - **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, `lucide-react`, Web Speech API (`window.speechSynthesis`) for English & Hindi audio summaries.
 - **Verification**: 25 automated `pytest` checks covering all 8 mandatory requirements and all 3 Market Shock tests (`Rate Hike`, `Fake Fraud Allegation`, `Poisoned Document`).
+
+---
+
+## Chosen Vertical, Approach & Assumptions
+
+- **Chosen Vertical**: **Indian Retail Equity Research & Risk Education (NSE)** — built for first-time Indian investors who need plain-language, fact-checked research instead of unverified tips or hype.
+- **Approach & Logic**:
+  1. **Pre-Agent Manipulation Shield**: Screens all filings, news, social posts, and injected feeds using Unicode NFKC normalization, HTML comment/entity stripping, and corroboration checks before any analyst sees them.
+  2. **5-Agent Adversarial Debate**: Bull, Bear, Macro, and Fact-Check analysts argue strictly from verified passages, and a Judge commits to a calibrated 4–12 week probability vs. **NIFTY 50 (`^NSEI`)** using walk-forward validation with a 20-session embargo (reporting Holdout Brier & Directional Hit Rate).
+  3. **Verbatim + SHA-256 Citation Audit**: Every factual claim must cite an existing passage containing every number in the claim.
+  4. **Risk-Managed Paper Portfolio**: Sizes a ₹10,00,000 paper portfolio (Cautious / Balanced / Adventurous) within single-stock, sector, cash-cushion, and stop-loss limits, then runs **5 stress tests** (including Historical Worst 20-Day NIFTY Crash Replay and Empirical 95% Historical VaR).
+- **Assumptions Made**:
+  - Strictly **educational paper trading** (`₹10,00,000` virtual capital); no live brokerage execution or SEBI investment advice.
+  - Material allegations (fraud, raids, defaults) are held out of analysis unless corroborated by an official filing or Tier-1 source.
+  - When live `yfinance` / RSS endpoints time out or run offline, the desk transparently falls back to calibrated NSE baseline series and labels the data origin in the UI.
 
 ---
 
