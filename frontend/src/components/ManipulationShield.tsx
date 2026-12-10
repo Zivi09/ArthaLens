@@ -63,6 +63,7 @@ export const ManipulationShield: React.FC<ManipulationShieldProps> = ({
               >
                 <button
                   type="button"
+                  aria-expanded={isExpanded}
                   onClick={() => setExpandedId(isExpanded ? null : sig.doc_id)}
                   className="flex w-full items-start justify-between gap-3 p-4 text-left transition hover:bg-zinc-100/70"
                 >

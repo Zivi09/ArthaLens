@@ -283,6 +283,7 @@ export const PortfolioRiskPanel: React.FC<PortfolioRiskPanelProps> = ({
               <button
                 key={sc.scenario_id}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => setSelectedScenarioId(sc.scenario_id)}
                 className={`rounded-xl border p-4 text-left transition ${
                   isSelected

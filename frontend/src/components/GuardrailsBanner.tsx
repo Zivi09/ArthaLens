@@ -27,6 +27,7 @@ export const GuardrailsBanner: React.FC<GuardrailsBannerProps> = ({ guardrails }
 
         <button
           type="button"
+          aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
           className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:bg-black/5 hover:text-zinc-900"
         >

@@ -149,6 +149,7 @@ export const PlainExplainer: React.FC<PlainExplainerProps> = ({
           >
             <button
               type="button"
+              aria-pressed={lang === "en"}
               onClick={() => setLang("en")}
               className={`rounded-md px-3 py-1 font-medium transition ${
                 lang === "en"
@@ -160,6 +161,7 @@ export const PlainExplainer: React.FC<PlainExplainerProps> = ({
             </button>
             <button
               type="button"
+              aria-pressed={lang === "hi"}
               onClick={() => setLang("hi")}
               className={`rounded-md px-3 py-1 font-medium transition ${
                 lang === "hi"
@@ -241,6 +243,7 @@ export const PlainExplainer: React.FC<PlainExplainerProps> = ({
       <div className="mt-4 border-t border-[#F0EFEA] pt-3">
         <button
           type="button"
+          aria-expanded={showGlossary}
           onClick={() => setShowGlossary((v) => !v)}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-900"
         >

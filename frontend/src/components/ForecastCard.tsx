@@ -224,7 +224,12 @@ export const ForecastCard: React.FC<ForecastCardProps> = ({
           {/* Semi-Circle Probability Arc */}
           <div className="mt-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div className="relative h-20 w-32 shrink-0">
-              <svg viewBox="0 0 120 70" className="h-full w-full overflow-visible">
+              <svg
+                viewBox="0 0 120 70"
+                className="h-full w-full overflow-visible"
+                role="img"
+                aria-label={`${clampedProb}% probability of ${dir.short.toLowerCase()} vs NIFTY 50`}
+              >
                 <path
                   d="M 14 58 A 46 46 0 0 1 106 58"
                   fill="none"
